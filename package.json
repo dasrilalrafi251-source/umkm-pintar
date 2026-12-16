@@ -1,0 +1,33 @@
+{
+  "name": "umkm-pintar",
+  "version": "1.0.0",
+  "description": "UMKM Pintar - Web & Mobile PWA POS Kasir, Manajemen Stok Bahan Baku, AI Prediksi Stok & Chatbot Asisten Laba-Rugi (UAS MPPL 2026/2027)",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test tests/unit.test.js tests/integration.test.js tests/system.test.js",
+    "test:unit": "node --test tests/unit.test.js",
+    "test:integration": "node --test tests/integration.test.js",
+    "test:system": "node --test tests/system.test.js",
+    "test:pg": "node --test tests/postgres-vercel.test.js",
+    "build:ppt": "node presentation/generate-pptx.js",
+    "build:docs": "node docs/generate-docx.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "keywords": [
+    "mppl",
+    "umkm",
+    "pos",
+    "ai-forecasting",
+    "chatbot",
+    "pwa",
+    "agile-scrum"
+  ],
+  "author": "Tim Startup UMKM Pintar - UPN Veteran Jakarta",
+  "license": "MIT",
+  "dependencies": {
+    "pg": "^8.23.1"
+  }
+}
