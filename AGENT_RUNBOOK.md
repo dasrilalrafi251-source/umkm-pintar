@@ -27,7 +27,7 @@ Data awal (*seed*) dibuat otomatis oleh `src/db/seedData.js`:
 | Role | Username | Password | Hak Akses Utama |
 |---|---|---|---|
 | `owner` | `owner` | `owner123` | Akses penuh: POS Kasir, Restock Bahan, Catat Biaya Operasional, Laporan Laba-Rugi + Export CSV, AI Prediksi Stok, AI Chatbot, Security Audit Logs, Reset Demo |
-| `kasir` | `kasir` | `kasir123` | POS Kasir, lihat menu/bahan/prediksi/ringkasan; **ditolak (`403 Forbidden`)** pada `POST /api/ingredients/restock`, `POST /api/finance/expenses`, `GET /api/finance/export.csv`, `GET /api/security/audit-logs`, `POST /api/admin/reset-demo` |
+| `kasir` | `kasir` | `kasir123` | POS, ketersediaan menu, pembayaran, riwayat akun sendiri dan cetak ulang struk. Akses bahan baku, keuangan, AI, audit dan reset ditolak (HTTP 403). |
 
 > **Catatan Produksi:** Jika agent diminta mengubah kredensial demo menjadi akun produksi nyata, ubah fungsi `createSeedData()` di `src/db/seedData.js` **sebelum** inisialisasi database pertama kali, atau perbarui tabel `users` menggunakan hash SHA-256 bersalt (`crypto.createHash('sha256').update(\`${salt}:${password}\`).digest('hex')`).
 
@@ -111,8 +111,8 @@ npm test; if ($LASTEXITCODE -eq 0) { npm run test:pg }
 ```
 
 **Kriteria Lulus:**
-- `npm test` → **15/15 PASS** (unit + integration + system & RBAC)
-- `npm run test:pg` → **3/3 PASS** (`PG-01`, `PG-02`, `PG-03`)
+- `npm test` → **16/16 PASS** (unit + integration + system & RBAC)
+- `npm run test:pg` → **4/4 PASS** (filter ID akun dan `PG-01` sampai `PG-03`)
 
 ### Langkah 3 — Menjalankan Server Lokal
 
@@ -134,8 +134,8 @@ $env:DATABASE_URL="postgresql://USER:PASSWORD@HOST/DATABASE?sslmode=require"
 npm start
 ```
 Saat pertama kali dijalankan atau saat `GET /api/health` dipanggil:
-1. `PostgresStore.init()` mengeksekusi seluruh DDL di `src/db/schema.sql` (`CREATE SEQUENCE/TABLE/INDEX IF NOT EXISTS`).
-2. Mengambil `pg_advisory_xact_lock(772026)` agar *cold-start* paralel aman dari *race condition*.
+1. Mengambil `pg_advisory_xact_lock(772026)` agar *cold-start* paralel aman dari *race condition*.
+2. `PostgresStore.init()` mengeksekusi seluruh DDL di `src/db/schema.sql` (`CREATE SEQUENCE/TABLE/INDEX IF NOT EXISTS`).
 3. Jika tabel `users` masih kosong (`COUNT(*) === 0`), otomatis mengisi seluruh data awal dari `createSeedData()`.
 
 Verifikasi `GET http://localhost:3000/api/health` mengembalikan `"storage": "postgresql"`.
@@ -195,7 +195,11 @@ Agent verifikator dapat menjalankan rangkaian pengujian API berikut terhadap `<B
    - Login sebagai `kasir` / `kasir123`.
    - `GET /api/security/audit-logs` dengan token kasir → **wajib HTTP `403`**.
    - `POST /api/ingredients/restock` dengan token kasir → **wajib HTTP `403`**.
-5. **AI Forecast & Chatbot:**
+   - Pastikan `GET /api/menu` hanya mengembalikan identitas menu, kategori, ikon, harga jual, dan porsi tersedia.
+   - Periksa `GET /api/transactions` dan struk penjualan. Kasir hanya melihat transaksi miliknya, tanpa HPP, laba, atau resep.
+   - Akses kasir ke bahan baku, ringkasan dan ekspor keuangan, prediksi stok, serta chatbot wajib ditolak (HTTP 403).
+   - Keluar dan masuk bergantian di satu perangkat. Pastikan data owner tidak muncul pada tampilan kasir.
+5. **AI Forecast & Chatbot (token owner)**
    - `GET /api/ai/forecast?days=7` → HTTP `200`.
    - `POST /api/ai/chat` body `{"message":"Berapa laba bersih saat ini?"}` → HTTP `200`, mengembalikan ringkasan berbasis data aktual.
 6. **PWA Assets:**

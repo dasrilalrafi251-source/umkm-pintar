@@ -31,6 +31,19 @@ Lalu buka browser di:
 
 ---
 
+## Hak akses berdasarkan akun
+
+| Fitur | Owner | Kasir |
+| --- | --- | --- |
+| Halaman awal | Ringkasan usaha | Kasir POS |
+| Ketersediaan menu, pembayaran dan cetak struk | Ya | Ya |
+| Riwayat | Semua akun | Hingga 100 transaksi terbaru milik sendiri |
+| Stok bahan, resep, HPP, laporan, AI, audit dan reset | Ya | Akses ditolak |
+
+Untuk mencetak ulang struk kasir, buka **Riwayat Saya**, pilih **Lihat struk**, lalu **Cetak Struk**. Gunakan **Keluar** sebelum berganti akun.
+
+Server menentukan akun dari sesi login dan membatasi data yang dikirim ke kasir. Di PostgreSQL, migrasi menambahkan `cashier_id`. Riwayat lama dengan nama yang tidak cocok atau ambigu hanya tersedia bagi owner.
+
 ## Cara Menjalankan Pengujian Otomatis (Unit, Integrasi, Sistem)
 
 ```bash
@@ -38,7 +51,7 @@ npm test
 npm run test:pg
 ```
 
-Suite pertama berisi 7 tes unit, 4 tes integrasi, dan 4 tes sistem serta kontrol akses. Suite kedua berisi 3 tes PostgreSQL dan Vercel dengan simulasi SQL. Untuk menguji database yang terpasang di Vercel, ikuti Bagian 7 di [runbook](AGENT_RUNBOOK.md). Uji transaksi akan mengubah stok dan laporan.
+Suite pertama berisi 7 tes unit, 4 tes integrasi, dan 5 tes sistem serta kontrol akses. Suite kedua berisi 4 tes PostgreSQL dan Vercel dengan simulasi SQL. Untuk menguji database yang terpasang di Vercel, ikuti Bagian 7 di [runbook](AGENT_RUNBOOK.md). Uji transaksi akan mengubah stok dan laporan.
 
 ---
 
