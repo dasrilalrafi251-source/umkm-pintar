@@ -1,0 +1,16 @@
+{
+  "name": "UMKM Pintar - Kasir POS & AI Keuangan",
+  "short_name": "UMKM Pintar",
+  "description": "Web & Mobile POS Kasir, Manajemen Stok Bahan Baku, AI Prediksi Stok, dan Chatbot Asisten Laporan Laba-Rugi untuk UMKM Kuliner.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F8FAFC",
+  "theme_color": "#0F766E",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
