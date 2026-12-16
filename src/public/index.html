@@ -32,7 +32,7 @@
           <input type="password" id="login-password" placeholder="Masukkan kata sandi" autocomplete="current-password" required />
         </label>
         <div id="login-error" class="alert-error hidden"></div>
-        <button type="submit" class="btn btn-primary btn-lg">Masuk ke Dashboard</button>
+        <button type="submit" class="btn btn-primary btn-lg">Masuk</button>
       </form>
     </div>
   </section>
@@ -52,6 +52,7 @@
       <nav class="sidebar-nav" id="desktop-nav">
         <button class="nav-item active" data-tab="dashboard"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>Dashboard</button>
         <button class="nav-item" data-tab="pos"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 7h8M8 11h8M8 15h5"/></svg>Kasir POS</button>
+        <button class="nav-item" data-tab="riwayat"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5M12 7v5l3 2"/></svg>Riwayat Saya</button>
         <button class="nav-item" data-tab="stok"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></svg>Stok & Resep</button>
         <button class="nav-item" data-tab="keuangan"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>Laba-Rugi & Modal</button>
         <button class="nav-item" data-tab="forecast"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a4 4 0 0 1 4 4v2h2a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2V6a4 4 0 0 1 4-4Z"/><circle cx="9" cy="14" r="1"/><circle cx="15" cy="14" r="1"/></svg>AI Prediksi Stok</button>
@@ -76,7 +77,7 @@
           <p class="muted small" id="page-subtitle">Pantau omzet, stok bahan baku, dan prediksi AI secara real-time.</p>
         </div>
         <div class="topbar-actions">
-          <span class="badge badge-teal" id="pwa-status-badge"><svg class="ui-ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg>Web & Mobile PWA</span>
+          <span class="badge badge-teal" id="role-badge"></span>
           <button id="btn-refresh" class="btn btn-outline btn-sm">↻ Muat Ulang</button>
           <button id="btn-logout-mobile" class="btn btn-ghost btn-sm mobile-only">Keluar</button>
         </div>
@@ -125,6 +126,16 @@
         </div>
       </section>
 
+      <section id="tab-riwayat" class="tab-panel">
+        <div class="card">
+          <div class="card-head">
+            <h3>Struk penjualan saya</h3>
+            <button class="btn btn-primary btn-sm" data-jump="pos">Buka kasir</button>
+          </div>
+          <div id="cashier-history"></div>
+        </div>
+      </section>
+
       <!-- TAB 2: KASIR POS -->
       <section id="tab-pos" class="tab-panel">
         <div class="pos-layout">
@@ -140,20 +151,21 @@
                 </div>
               </div>
               <div id="pos-menu-grid" class="menu-grid"></div>
+              <button id="jump-cart" class="btn btn-primary hidden" type="button"></button>
             </div>
           </div>
 
-          <div class="pos-cart-col">
+          <div class="pos-cart-col" id="cart-panel">
             <div class="card sticky-card">
               <div class="card-head">
                 <h3>Keranjang Pesanan</h3>
                 <button id="btn-clear-cart" class="btn btn-ghost btn-xs">Kosongkan</button>
               </div>
               <div id="pos-cart-items" class="cart-list">
-                <p class="muted small center">Pilih menu di sebelah kiri untuk mulai transaksi.</p>
+                <p class="muted small center">Pilih menu untuk mulai transaksi.</p>
               </div>
               <div class="cart-summary">
-                <div class="row-between">
+                <div class="row-between owner-only">
                   <span class="muted">Estimasi HPP</span>
                   <span id="cart-hpp">Rp 0</span>
                 </div>
@@ -177,7 +189,7 @@
                 </label>
 
                 <button id="btn-checkout" class="btn btn-primary btn-lg" disabled>
-                  Bayar & Potong Stok Otomatis
+                  Proses Pembayaran
                 </button>
               </div>
             </div>
@@ -344,6 +356,8 @@
     <nav class="mobile-nav" id="mobile-nav">
       <button class="mnav-item active" data-tab="dashboard"><svg class="ui-ico-m" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><small>Home</small></button>
       <button class="mnav-item" data-tab="pos"><svg class="ui-ico-m" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 7h8M8 11h8"/></svg><small>Kasir</small></button>
+      <button class="mnav-item" data-tab="riwayat"><svg class="ui-ico-m" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5M12 7v5l3 2"/></svg><small>Riwayat Saya</small></button>
+      <button class="mnav-item" data-tab="audit"><svg class="ui-ico-m" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><small>Audit</small></button>
       <button class="mnav-item" data-tab="stok"><svg class="ui-ico-m" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></svg><small>Stok</small></button>
       <button class="mnav-item" data-tab="keuangan"><svg class="ui-ico-m" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg><small>Laba</small></button>
       <button class="mnav-item" data-tab="forecast"><svg class="ui-ico-m" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a4 4 0 0 1 4 4v2h2a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2V6a4 4 0 0 1 4-4Z"/><circle cx="9" cy="14" r="1"/><circle cx="15" cy="14" r="1"/></svg><small>AI Stok</small></button>
@@ -355,7 +369,7 @@
   <div id="receipt-modal" class="modal hidden">
     <div class="modal-card">
       <div class="modal-head">
-        <h3 class="ico-title"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/></svg>Struk Pembayaran Berhasil</h3>
+        <h3 class="ico-title" id="receipt-title">Struk pembayaran</h3>
         <button class="btn btn-ghost btn-xs" id="close-receipt-modal">✕</button>
       </div>
       <div id="receipt-content" class="receipt-paper"></div>

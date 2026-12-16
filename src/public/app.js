@@ -15,7 +15,8 @@ const state = {
 };
 
 const TAB_META = {
-  dashboard: ['Dashboard Ringkasan', 'Pantau omzet, stok bahan baku, dan prediksi AI secara real-time.'],
+  riwayat: ['Riwayat Saya', 'Lihat hingga 100 transaksi terakhir akun ini dan cetak ulang struk.'],
+  dashboard: ['Dashboard Owner', 'Pantau omzet, stok bahan baku, dan prediksi AI secara real-time.'],
   pos: ['Kasir POS Digital', 'Proses transaksi cepat dan potong stok bahan baku otomatis sesuai resep.'],
   stok: ['Manajemen Stok & Resep', 'Kontrol bahan baku, umur simpan, dan HPP tiap menu kuliner.'],
   keuangan: ['Laporan Laba-Rugi & Kelayakan Modal', 'Pembukuan otomatis siap ekspor untuk pengajuan pinjaman modal / investor.'],
@@ -72,21 +73,32 @@ async function api(url, options = {}) {
 }
 
 function logoutLocal() {
-  state.token = '';
-  state.user = null;
-  localStorage.removeItem('umkm_token');
   document.getElementById('app-shell').classList.add('hidden');
-  document.getElementById('login-view').classList.remove('hidden');
+  if (localStorage.getItem('umkm_token') === state.token) localStorage.removeItem('umkm_token');
+  // Muat dokumen bersih agar chat, laporan, keranjang dan struk sesi lama hilang.
+  window.location.reload();
+}
+
+window.addEventListener('storage', (event) => {
+  if (event.key === 'umkm_token' || event.key === null) window.location.reload();
+});
+
+function canOpen(tabName) {
+  if (!state.user || !Object.hasOwn(TAB_META, tabName)) return false;
+  return state.user.role === 'owner' ? tabName !== 'riwayat' : ['pos', 'riwayat'].includes(tabName);
 }
 
 function applyRoleVisibility() {
-  const isOwner = state.user?.role === 'owner';
-  document.querySelectorAll('.owner-only').forEach((el) => {
-    el.classList.toggle('hidden', !isOwner);
-  });
+  const isOwner = state.user.role === 'owner';
+  document.getElementById('app-shell').dataset.role = state.user.role;
+  document.getElementById('role-badge').textContent = isOwner ? 'Owner' : 'Kasir';
+  document.querySelectorAll('.owner-only').forEach((el) => el.classList.toggle('hidden', !isOwner));
+  document.querySelectorAll('[data-tab]').forEach((el) => el.classList.toggle('hidden', !canOpen(el.dataset.tab)));
+  switchTab(isOwner ? 'dashboard' : 'pos');
 }
 
 function switchTab(tabName) {
+  if (!canOpen(tabName)) return;
   state.activeTab = tabName;
   document.querySelectorAll('.tab-panel').forEach((p) => p.classList.remove('active'));
   const target = document.getElementById(`tab-${tabName}`);
@@ -96,12 +108,39 @@ function switchTab(tabName) {
     btn.classList.toggle('active', btn.dataset.tab === tabName);
   });
 
-  const [title, sub] = TAB_META[tabName] || ['UMKM Pintar', ''];
+  const [title, sub] = tabName === 'pos' && state.user.role === 'kasir'
+    ? ['Dashboard Kasir', state.user.name + ' · Pilih menu dan terima pembayaran.']
+    : TAB_META[tabName] || ['UMKM Pintar', ''];
   document.getElementById('page-title').textContent = title;
   document.getElementById('page-subtitle').textContent = sub;
 }
 
+function renderHistory() {
+  const history = document.getElementById('cashier-history');
+  history.innerHTML = state.transactions.map((tx) => `
+    <article class="sale-row">
+      <div>
+        <strong>${escapeHtml(tx.id)}</strong>
+        <span class="badge badge-teal">${escapeHtml(tx.paymentMethod)}</span>
+        <p class="muted small">${new Date(tx.timestamp).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}</p>
+        <div class="small">${tx.items.map((it) => it.qty + ' × ' + escapeHtml(it.name)).join(' · ')}</div>
+      </div>
+      <div class="sale-total">
+        <strong>${fmtRp(tx.totalAmount)}</strong>
+        <button class="btn btn-outline btn-sm" data-receipt="${escapeHtml(tx.id)}">Lihat struk</button>
+      </div>
+    </article>`).join('') || '<p class="muted">Belum ada transaksi dari akun ini.</p>';
+}
+
 async function loadAllData() {
+  if (state.user.role === 'kasir') {
+    const [menu, history] = await Promise.all([api('/api/menu'), api('/api/transactions?limit=100')]);
+    state.menu = menu.menu;
+    state.transactions = history.transactions;
+    renderPos();
+    renderHistory();
+    return;
+  }
   const horizon = document.getElementById('forecast-horizon')?.value || '7';
   const [menuRes, ingRes, txRes, finRes, fcRes] = await Promise.all([
     api('/api/menu'),
@@ -274,7 +313,7 @@ function renderPos() {
         <div class="menu-icon">${getMenuIconSvg(m)}</div>
         <div class="menu-title">${escapeHtml(m.name)}</div>
         <div class="menu-price">${fmtRp(m.price)}</div>
-        <div class="menu-meta">Stok cukup: <strong>${m.availablePortions} porsi</strong> • Margin ${m.marginPercent}%</div>
+        <div class="menu-meta"><strong>${m.availablePortions > 0 ? m.availablePortions + ' porsi tersedia' : 'Habis'}</strong>${state.user.role === 'owner' ? ' • Margin ' + m.marginPercent + '%' : ''}</div>
         <button class="btn btn-primary btn-sm" data-add-menu="${m.id}" ${m.availablePortions <= 0 ? 'disabled' : ''}>
           + Tambah
         </button>
@@ -290,8 +329,12 @@ function renderCart() {
   const wrap = document.getElementById('pos-cart-items');
   const checkoutBtn = document.getElementById('btn-checkout');
 
+  const jump = document.getElementById('jump-cart');
+  const count = state.cart.reduce((n, item) => n + item.qty, 0);
+  jump.classList.toggle('hidden', count === 0);
+  jump.textContent = 'Lihat keranjang (' + count + ') · ' + fmtRp(state.cart.reduce((n, item) => n + item.qty * item.price, 0));
   if (state.cart.length === 0) {
-    wrap.innerHTML = '<p class="muted small center">Pilih menu di sebelah kiri untuk mulai transaksi.</p>';
+    wrap.innerHTML = '<p class="muted small center">Pilih menu untuk mulai transaksi.</p>';
     document.getElementById('cart-hpp').textContent = 'Rp 0';
     document.getElementById('cart-total').textContent = 'Rp 0';
     checkoutBtn.disabled = true;
@@ -303,7 +346,7 @@ function renderCart() {
   wrap.innerHTML = state.cart
     .map((item) => {
       total += item.price * item.qty;
-      totalHpp += item.hpp * item.qty;
+      if (state.user.role === 'owner') totalHpp += item.hpp * item.qty;
       return `
         <div class="cart-item">
           <div>
@@ -626,7 +669,7 @@ async function initSession() {
     await loadAllData();
 
     // Welcome chat message once
-    if (document.getElementById('chat-messages').children.length === 0) {
+    if (state.user.role === 'owner' && document.getElementById('chat-messages').children.length === 0) {
       await sendChatMessage('Halo, berikan ringkasan usaha saya');
     }
   } catch {
@@ -681,6 +724,12 @@ document.getElementById('btn-refresh').addEventListener('click', async () => {
 });
 
 document.addEventListener('click', (e) => {
+  const receiptBtn = e.target.closest('[data-receipt]');
+  if (receiptBtn) {
+    const tx = state.transactions.find((t) => t.id === receiptBtn.dataset.receipt);
+    if (tx) showReceipt(tx, true);
+    return;
+  }
   const navBtn = e.target.closest('[data-tab]');
   if (navBtn) {
     switchTab(navBtn.dataset.tab);
@@ -756,7 +805,40 @@ document.getElementById('pos-payment-method').addEventListener('change', (e) => 
   document.getElementById('cash-input-wrap').classList.toggle('hidden', e.target.value !== 'Tunai');
 });
 
+document.getElementById('jump-cart').addEventListener('click', () => {
+  document.getElementById('cart-panel').scrollIntoView({ block: 'start' });
+});
+
+function showReceipt(tx, reprint = false) {
+  document.getElementById('receipt-title').textContent = reprint ? 'Salinan struk' : 'Pembayaran berhasil';
+  document.getElementById('ok-receipt-modal').textContent = reprint ? 'Kembali ke riwayat' : 'Transaksi baru';
+  const receiptLines = [
+    `================================`,
+    `  ${state.businessProfile.name.toUpperCase()}`,
+    `  ${state.businessProfile.address}`,
+    `================================`,
+    `No. Struk : ${tx.id}`,
+    `Waktu     : ${new Date(tx.timestamp).toLocaleString('id-ID')}`,
+    `Kasir     : ${tx.cashier}`,
+    `Bayar     : ${tx.paymentMethod}`,
+    `--------------------------------`,
+    ...tx.items.map((it) => `${it.name}\n  ${it.qty} x ${fmtRp(it.unitPrice)} = ${fmtRp(it.subtotal)}`),
+    `--------------------------------`,
+    `TOTAL     : ${fmtRp(tx.totalAmount)}`,
+    `DIBAYAR   : ${fmtRp(tx.cashReceived)}`,
+    `KEMBALI   : ${fmtRp(tx.change)}`,
+    `================================`,
+    `Terima kasih! Stok bahan otomatis diperbarui.`,
+  ].join('\n');
+
+  document.getElementById('receipt-content').textContent = receiptLines;
+  document.getElementById('receipt-modal').classList.remove('hidden');
+}
+
 document.getElementById('btn-checkout').addEventListener('click', async () => {
+  const checkout = document.getElementById('btn-checkout');
+  if (checkout.disabled) return;
+  checkout.disabled = true;
   const paymentMethod = document.getElementById('pos-payment-method').value;
   const cashReceived = Number(document.getElementById('pos-cash-received').value || 0);
   try {
@@ -771,31 +853,12 @@ document.getElementById('btn-checkout').addEventListener('click', async () => {
     const tx = res.transaction;
     state.cart = [];
     document.getElementById('pos-cash-received').value = '';
-    await loadAllData();
-
-    const receiptLines = [
-      `================================`,
-      `  ${state.businessProfile.name.toUpperCase()}`,
-      `  ${state.businessProfile.address}`,
-      `================================`,
-      `No. Struk : ${tx.id}`,
-      `Waktu     : ${new Date(tx.timestamp).toLocaleString('id-ID')}`,
-      `Kasir     : ${tx.cashier}`,
-      `Bayar     : ${tx.paymentMethod}`,
-      `--------------------------------`,
-      ...tx.items.map((it) => `${it.name}\n  ${it.qty} x ${fmtRp(it.unitPrice)} = ${fmtRp(it.subtotal)}`),
-      `--------------------------------`,
-      `TOTAL     : ${fmtRp(tx.totalAmount)}`,
-      `DIBAYAR   : ${fmtRp(tx.cashReceived)}`,
-      `KEMBALI   : ${fmtRp(tx.change)}`,
-      `================================`,
-      `Terima kasih! Stok bahan otomatis diperbarui.`,
-    ].join('\n');
-
-    document.getElementById('receipt-content').textContent = receiptLines;
-    document.getElementById('receipt-modal').classList.remove('hidden');
+    renderCart();
+    showReceipt(tx);
     showToast(`Transaksi ${tx.id} berhasil!`);
+    await loadAllData().catch(() => showToast('Pembayaran berhasil. Muat ulang untuk menyegarkan data.', true));
   } catch (err) {
+    renderCart();
     showToast(err.message, true);
   }
 });

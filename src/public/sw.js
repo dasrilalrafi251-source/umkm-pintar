@@ -1,4 +1,4 @@
-const CACHE_NAME = 'umkm-pintar-v1';
+const CACHE_NAME = 'umkm-pintar-v2';
 const STATIC_ASSETS = ['/', '/index.html', '/styles.css', '/app.js', '/manifest.json', '/icon.svg'];
 
 self.addEventListener('install', (event) => {
