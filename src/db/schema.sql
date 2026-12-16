@@ -78,6 +78,22 @@ CREATE TABLE IF NOT EXISTS transactions (
   change_amount INTEGER NOT NULL DEFAULT 0
 );
 
+-- Migrasi sekali untuk instalasi lama. Nama yang ambigu tetap khusus pemilik.
+DO $migration$
+BEGIN
+  IF NOT EXISTS (
+    SELECT FROM pg_attribute WHERE attrelid = 'transactions'::regclass
+      AND attname = 'cashier_id' AND NOT attisdropped
+  ) THEN
+    ALTER TABLE transactions ADD COLUMN cashier_id TEXT;
+    UPDATE transactions t SET cashier_id = u.id
+    FROM users u WHERE t.cashier = u.name
+      AND NOT EXISTS (SELECT 1 FROM users other WHERE other.name = u.name AND other.id <> u.id);
+  END IF;
+END
+$migration$;
+
+CREATE INDEX IF NOT EXISTS idx_transactions_cashier ON transactions (cashier_id, timestamp DESC, seq_num DESC);
 CREATE INDEX IF NOT EXISTS idx_transactions_timestamp ON transactions (timestamp DESC, seq_num DESC);
 
 CREATE TABLE IF NOT EXISTS transaction_items (

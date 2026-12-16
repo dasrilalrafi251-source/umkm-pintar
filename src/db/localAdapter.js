@@ -47,8 +47,14 @@ export class LocalStoreAdapter {
     return getMenuWithMeta(this.store);
   }
 
-  async getTransactions(limit = 30) {
-    return [...this.store.state.transactions].reverse().slice(0, limit);
+  async getTransactions(limit = 30, cashierId = null) {
+    const { transactions, users } = this.store.state;
+    if (cashierId === null) return [...transactions].reverse().slice(0, limit);
+    // Data lama hanya menyimpan nama. Jangan tebak pemilik jika ada nama kembar.
+    const user = users.find((u) => u.id === cashierId);
+    const uniqueName = user && users.filter((u) => u.name === user.name).length === 1;
+    return transactions.filter((tx) => tx.cashierId === cashierId ||
+      (!('cashierId' in tx) && uniqueName && tx.cashier === user.name)).reverse().slice(0, limit);
   }
 
   async createSale(payload) {
