@@ -154,6 +154,7 @@ export function createAppHandler({
             paymentMethod: body.paymentMethod,
             cashReceived: body.cashReceived,
             cashier: session.name,
+            cashierId: session.userId,
             actor: session.username,
             role: session.role,
           });

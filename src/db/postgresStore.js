@@ -97,9 +97,9 @@ export class PostgresStore {
     this._initPromise = (async () => {
       const client = await this.pool.connect();
       try {
-        await client.query(SCHEMA_SQL);
         await client.query('BEGIN');
         await client.query('SELECT pg_advisory_xact_lock(772026)');
+        await client.query(SCHEMA_SQL);
         const { rows } = await client.query('SELECT COUNT(*)::int AS cnt FROM users');
         if (rows[0].cnt === 0) {
           await this._seedClient(client, this.referenceDate);
@@ -169,9 +169,9 @@ export class PostgresStore {
       const tx = seed.transactions[idx];
       const seqNum = 1001 + idx;
       await client.query(
-        `INSERT INTO transactions (id, seq_num, timestamp, cashier, payment_method, total_amount, total_hpp, gross_profit, cash_received, change_amount)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-        [tx.id, seqNum, tx.timestamp, tx.cashier, tx.paymentMethod, tx.totalAmount, tx.totalHpp, tx.grossProfit, tx.cashReceived, tx.change]
+        `INSERT INTO transactions (id, seq_num, timestamp, cashier, payment_method, total_amount, total_hpp, gross_profit, cash_received, change_amount, cashier_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+        [tx.id, seqNum, tx.timestamp, tx.cashier, tx.paymentMethod, tx.totalAmount, tx.totalHpp, tx.grossProfit, tx.cashReceived, tx.change, tx.cashierId]
       );
       for (const it of tx.items) {
         await client.query(
@@ -246,11 +246,18 @@ export class PostgresStore {
     return { ingredients, menuItems };
   }
 
-  async _readTransactions(limit = null) {
-    const orderSql = limit
-      ? 'SELECT * FROM transactions ORDER BY timestamp DESC, seq_num DESC LIMIT $1'
-      : 'SELECT * FROM transactions ORDER BY timestamp ASC, seq_num ASC';
-    const txRes = limit ? await this.pool.query(orderSql, [limit]) : await this.pool.query(orderSql);
+  async _readTransactions(limit = null, cashierId = null) {
+    let txRes;
+    if (cashierId !== null) {
+      txRes = await this.pool.query(
+        'SELECT * FROM transactions WHERE cashier_id = $1 ORDER BY timestamp DESC, seq_num DESC LIMIT $2',
+        [cashierId, limit]
+      );
+    } else if (limit) {
+      txRes = await this.pool.query('SELECT * FROM transactions ORDER BY timestamp DESC, seq_num DESC LIMIT $1', [limit]);
+    } else {
+      txRes = await this.pool.query('SELECT * FROM transactions ORDER BY timestamp ASC, seq_num ASC');
+    }
     if (txRes.rows.length === 0) return [];
 
     const txIds = txRes.rows.map((t) => t.id);
@@ -278,6 +285,7 @@ export class PostgresStore {
       id: t.id,
       timestamp: new Date(t.timestamp).toISOString(),
       cashier: t.cashier,
+      cashierId: t.cashier_id,
       paymentMethod: t.payment_method,
       items: itemsByTx.get(t.id) || [],
       totalAmount: Number(t.total_amount),
@@ -481,12 +489,12 @@ export class PostgresStore {
     });
   }
 
-  async getTransactions(limit = 30) {
+  async getTransactions(limit = 30, cashierId = null) {
     await this.init();
-    return this._readTransactions(limit);
+    return this._readTransactions(limit, cashierId);
   }
 
-  async createSale({ items, paymentMethod = 'QRIS', cashReceived = 0, cashier = 'Kasir', actor = 'kasir', role = 'kasir' }) {
+  async createSale({ items, paymentMethod = 'QRIS', cashReceived = 0, cashier = 'Kasir', cashierId = null, actor = 'kasir', role = 'kasir' }) {
     if (!Array.isArray(items) || items.length === 0) {
       throw new Error('Keranjang belanja masih kosong.');
     }
@@ -567,6 +575,7 @@ export class PostgresStore {
       const tx = {
         id: `TRX-${seqNum}`,
         timestamp: new Date().toISOString(),
+        cashierId,
         cashier: sanitizeText(cashier, 60) || 'Kasir',
         paymentMethod: method,
         items: lineItems,
@@ -578,9 +587,9 @@ export class PostgresStore {
       };
 
       await client.query(
-        `INSERT INTO transactions (id, seq_num, timestamp, cashier, payment_method, total_amount, total_hpp, gross_profit, cash_received, change_amount)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-        [tx.id, seqNum, tx.timestamp, tx.cashier, tx.paymentMethod, tx.totalAmount, tx.totalHpp, tx.grossProfit, tx.cashReceived, tx.change]
+        `INSERT INTO transactions (id, seq_num, timestamp, cashier, payment_method, total_amount, total_hpp, gross_profit, cash_received, change_amount, cashier_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+        [tx.id, seqNum, tx.timestamp, tx.cashier, tx.paymentMethod, tx.totalAmount, tx.totalHpp, tx.grossProfit, tx.cashReceived, tx.change, tx.cashierId]
       );
 
       for (const it of lineItems) {

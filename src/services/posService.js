@@ -38,7 +38,7 @@ export function getMenuWithMeta(store) {
   });
 }
 
-export function processSale(store, { items, paymentMethod = 'QRIS', cashReceived = 0, cashier = 'Kasir', actor = 'kasir', role = 'kasir' }) {
+export function processSale(store, { items, paymentMethod = 'QRIS', cashReceived = 0, cashier = 'Kasir', cashierId = null, actor = 'kasir', role = 'kasir' }) {
   if (!Array.isArray(items) || items.length === 0) {
     throw new Error('Keranjang belanja masih kosong.');
   }
@@ -109,6 +109,7 @@ export function processSale(store, { items, paymentMethod = 'QRIS', cashReceived
   const tx = {
     id: `TRX-${nextNum}`,
     timestamp: new Date().toISOString(),
+    cashierId,
     cashier: sanitizeText(cashier, 60) || 'Kasir',
     paymentMethod: method,
     items: lineItems,

@@ -176,8 +176,13 @@ function createMockPgPool() {
         gross_profit: params[7],
         cash_received: params[8],
         change_amount: params[9],
+        cashier_id: params[10],
       });
       return { rows: [] };
+    }
+    if (q.startsWith('SELECT * FROM transactions WHERE cashier_id = $1')) {
+      const rows = tables.transactions.filter((t) => t.cashier_id === params[0]);
+      return { rows: rows.sort((a, b) => b.seq_num - a.seq_num).slice(0, params[1]) };
     }
     if (/^SELECT \* FROM transactions ORDER BY/i.test(q)) {
       const desc = /DESC/i.test(q);
@@ -288,6 +293,16 @@ function invokeMockHttp(handler, { method = 'GET', url = '/api/health', headers 
 }
 
 describe('Integrasi PostgreSQL & Vercel Serverless - UMKM Pintar', () => {
+  it('Transaksi difilter menurut ID akun sebelum batas jumlah, termasuk jika nama sama', async () => {
+    const store = new PostgresStore({ pool: createMockPgPool() });
+    const sale = { items: [{ menuId: 'menu-esteh', qty: 1 }], cashier: 'Nama Sama' };
+    const mine = await store.createSale({ ...sale, cashierId: 'usr-kasir' });
+    const other = await store.createSale({ ...sale, cashierId: 'usr-owner' });
+    assert.equal((await store.getTransactions(1, 'usr-kasir'))[0].id, mine.id);
+    assert.equal((await store.getTransactions(1))[0].id, other.id);
+    assert.deepEqual(await store.getTransactions(10, 'unknown'), []);
+  });
+
   it('PG-01: PostgresStore auto-seed, persistent session antar-instance, & transaksi POS atomik', async () => {
     const pool = createMockPgPool();
     const storeInstanceA = new PostgresStore({ pool });

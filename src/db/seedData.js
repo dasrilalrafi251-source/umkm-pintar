@@ -265,6 +265,7 @@ export function createSeedData(referenceDate = new Date()) {
       transactions.push({
         id: `TRX-${txCounter++}`,
         timestamp: txTime.toISOString(),
+        cashierId: o % 2 === 0 ? 'usr-kasir' : 'usr-owner',
         cashier: o % 2 === 0 ? 'Siti Rahma (Kasir)' : 'Budi Santoso (Pemilik)',
         paymentMethod,
         items,
