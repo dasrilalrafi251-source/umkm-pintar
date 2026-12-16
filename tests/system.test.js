@@ -120,4 +120,46 @@ describe('Pengujian Sistem / End-to-End & Keamanan RBAC (System Testing)', () =>
       'Audit log harus merekam percobaan akses RBAC yang ditolak'
     );
   });
+
+  it('ST-05: Kasir hanya menerima data struk dan transaksi akun sendiri', async () => {
+    async function login(username) {
+      const res = await fetch(baseUrl + '/api/auth/login', {
+        method: 'POST', body: JSON.stringify({ username, password: username + '123' }),
+      });
+      const { token } = await res.json();
+      return { Authorization: 'Bearer ' + token };
+    }
+    const headers = await login('kasir');
+    const owner = await login('owner');
+    for (const path of ['ingredients', 'finance/summary', 'finance/export.csv', 'ai/forecast', 'security/audit-logs']) {
+      assert.equal((await fetch(baseUrl + '/api/' + path, { headers })).status, 403, path);
+      assert.equal((await fetch(baseUrl + '/api/' + path, { headers: owner })).status, 200, path);
+    }
+    for (const path of ['ai/chat', 'finance/expenses', 'ingredients/restock', 'admin/reset-demo']) {
+      assert.equal((await fetch(baseUrl + '/api/' + path, { headers, method: 'POST' })).status, 403, path);
+    }
+    const get = async (path, user = headers) => (await fetch(baseUrl + '/api/' + path, { headers: user })).json();
+    const { businessProfile } = await get('auth/me');
+    assert.deepEqual(Object.keys(businessProfile).sort(), ['address', 'name']);
+    for (const m of (await get('menu')).menu) {
+      assert.deepEqual(Object.keys(m).sort(), ['availablePortions', 'category', 'icon', 'id', 'name', 'price']);
+    }
+    assert.ok((await get('menu', owner)).menu[0].hpp > 0);
+    const sell = async (auth) => {
+      const res = await fetch(baseUrl + '/api/transactions', {
+        method: 'POST', headers: auth,
+        body: JSON.stringify({ cashierId: 'usr-owner', items: [{ menuId: 'menu-esteh', qty: 1 }] }),
+      });
+      assert.equal(res.status, 201);
+      return (await res.json()).transaction;
+    };
+    const mine = await sell(headers);
+    const theirs = await sell(owner);
+    assert.ok(theirs.totalHpp > 0);
+    const history = (await get('transactions?limit=100&cashierId=usr-owner')).transactions;
+    assert.deepEqual(history[0], mine);
+    assert.ok(history.every(t => t.cashier === mine.cashier && t.id !== theirs.id));
+    assert.doesNotMatch(JSON.stringify([mine, history]), /hpp|profit|recipe|margin|unitCost|cashierId/i);
+    assert.equal((await get('transactions?limit=1', owner)).transactions[0].id, theirs.id);
+  });
 });

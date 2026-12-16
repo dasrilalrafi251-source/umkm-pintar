@@ -68,6 +68,18 @@ function getBearerToken(req) {
   return '';
 }
 
+// Hanya data untuk memilih menu dan mencetak struk yang keluar dari API kasir.
+function cashierMenu({ id, name, category, price, icon, availablePortions }) {
+  return { id, name, category, price, icon, availablePortions };
+}
+
+function cashierReceipt({ id, timestamp, cashier, paymentMethod, totalAmount, cashReceived, change, items }) {
+  return {
+    id, timestamp, cashier, paymentMethod, totalAmount, cashReceived, change,
+    items: items.map(({ menuId, name, qty, unitPrice, subtotal }) => ({ menuId, name, qty, unitPrice, subtotal })),
+  };
+}
+
 export function createAppHandler({
   filePath = null,
   databaseUrl = null,
@@ -121,6 +133,7 @@ export function createAppHandler({
           });
         }
 
+        const isOwner = session.role === 'owner';
         if (pathname === '/api/auth/me' && method === 'GET') {
           const businessProfile = await backend.getBusinessProfile();
           return sendJson(res, 200, {
@@ -131,20 +144,20 @@ export function createAppHandler({
               name: session.name,
               role: session.role,
             },
-            businessProfile,
+            businessProfile: isOwner ? businessProfile : { name: businessProfile.name, address: businessProfile.address },
           });
         }
 
         // POS: Menu list & Checkout (owner + kasir)
         if (pathname === '/api/menu' && method === 'GET') {
           const menu = await backend.getMenu();
-          return sendJson(res, 200, { ok: true, menu });
+          return sendJson(res, 200, { ok: true, menu: isOwner ? menu : menu.map(cashierMenu) });
         }
 
         if (pathname === '/api/transactions' && method === 'GET') {
-          const limit = Math.min(100, Number(reqUrl.searchParams.get('limit')) || 30);
-          const list = await backend.getTransactions(limit);
-          return sendJson(res, 200, { ok: true, transactions: list });
+          const limit = Math.max(1, Math.min(100, parseInt(reqUrl.searchParams.get('limit'), 10) || 30));
+          const list = await backend.getTransactions(limit, isOwner ? null : session.userId);
+          return sendJson(res, 200, { ok: true, transactions: isOwner ? list : list.map(cashierReceipt) });
         }
 
         if (pathname === '/api/transactions' && method === 'POST') {
@@ -158,8 +171,12 @@ export function createAppHandler({
             actor: session.username,
             role: session.role,
           });
-          return sendJson(res, 201, { ok: true, transaction: tx });
+          return sendJson(res, 201, { ok: true, transaction: isOwner ? tx : cashierReceipt(tx) });
         }
+
+        // Semua rute setelah POS, termasuk rute baru, hanya untuk pemilik.
+        const access = await backend.requireRole(session, ['owner']);
+        if (!access.ok) return sendJson(res, access.statusCode, access);
 
         // Inventory / Stock
         if (pathname === '/api/ingredients' && method === 'GET') {
@@ -168,9 +185,6 @@ export function createAppHandler({
         }
 
         if (pathname === '/api/ingredients/restock' && method === 'POST') {
-          const check = await backend.requireRole(session, ['owner']);
-          if (!check.ok) return sendJson(res, check.statusCode, check);
-
           const body = await readJsonBody(req);
           const result = await backend.restockIngredient({
             ingredientId: body.ingredientId,
@@ -191,9 +205,6 @@ export function createAppHandler({
         }
 
         if (pathname === '/api/finance/expenses' && method === 'POST') {
-          const check = await backend.requireRole(session, ['owner']);
-          if (!check.ok) return sendJson(res, check.statusCode, check);
-
           const body = await readJsonBody(req);
           const expense = await backend.recordExpense({
             category: body.category,
@@ -206,9 +217,6 @@ export function createAppHandler({
         }
 
         if (pathname === '/api/finance/export.csv' && method === 'GET') {
-          const check = await backend.requireRole(session, ['owner']);
-          if (!check.ok) return sendJson(res, check.statusCode, check);
-
           const days = Math.min(365, Math.max(1, Number(reqUrl.searchParams.get('days')) || 30));
           const csv = await backend.exportFinanceCsv(days);
           res.writeHead(200, {
@@ -237,18 +245,12 @@ export function createAppHandler({
 
         // Security Audit Logs (Owner only - CPMK-IF4.1)
         if (pathname === '/api/security/audit-logs' && method === 'GET') {
-          const check = await backend.requireRole(session, ['owner']);
-          if (!check.ok) return sendJson(res, check.statusCode, check);
-
           const auditLogs = await backend.getAuditLogs();
           return sendJson(res, 200, { ok: true, auditLogs });
         }
 
         // Reset Demo Data (Owner only)
         if (pathname === '/api/admin/reset-demo' && method === 'POST') {
-          const check = await backend.requireRole(session, ['owner']);
-          if (!check.ok) return sendJson(res, check.statusCode, check);
-
           await backend.resetDemo();
           return sendJson(res, 200, { ok: true, message: 'Data demo berhasil direset.' });
         }
