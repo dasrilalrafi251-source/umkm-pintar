@@ -845,3 +845,54 @@ th {
   height: 46px;
   display: block;
 }
+
+/* Ruang kerja kasir dan salinan struk */
+.sale-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 0;
+  border-top: 1px solid var(--border);
+}
+.sale-row p { margin: 5px 0; }
+.sale-row .badge { margin-left: 6px; }
+.sale-total { display: grid; justify-items: end; gap: 8px; white-space: nowrap; }
+#role-badge { font-size: .85rem; }
+[data-role="kasir"] #role-badge { color: #854d0e; background: #fef3c7; }
+.menu-card [data-add-menu] { margin-top: auto; }
+#jump-cart { display: none; }
+@media (max-width: 960px) {
+  [data-role="kasir"] .mobile-nav { grid-template-columns: repeat(2, 1fr); }
+  [data-role="owner"] .mobile-nav { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .mnav-item small { font-size: .65rem; }
+  .mnav-item.active { background: var(--primary-soft); border-radius: 10px; }
+  .topbar-actions { width: 100%; }
+  #role-badge { margin-right: auto; }
+  #jump-cart {
+    display: flex;
+    position: sticky;
+    bottom: 70px;
+    width: 100%;
+    margin-top: 12px;
+    box-shadow: 0 3px 12px #0f172a26;
+  }
+  #cart-panel { scroll-margin-top: 12px; }
+  .sale-row { font-size: .9rem; }
+  .sale-total button { padding: 8px; }
+  .filter-pills .pill { padding: 7px 9px; }
+}
+@media print {
+  body:has(#receipt-modal:not(.hidden)) > :not(#receipt-modal),
+  #receipt-modal .modal-head, #receipt-modal .modal-actions { display: none !important; }
+  #receipt-modal, #receipt-modal .modal-card, #receipt-content {
+    position: static;
+    overflow: visible;
+    max-height: none;
+    background: white;
+    color: black;
+    border: 0;
+    padding: 0;
+    box-shadow: none;
+  }
+}
